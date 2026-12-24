@@ -1,6 +1,6 @@
 // Aba Perfil: dados de cada um, metas, conexão, IA, aparência, cópia e base científica.
 
-import { html, useState } from '../vendor/preact-htm.js';
+import { html, useEffect, useState } from '../vendor/preact-htm.js';
 import * as E from '../estado.js';
 import * as A from '../acoes.js';
 import { temIA } from '../ia.js';
@@ -15,6 +15,24 @@ import { ESTILOS, RESTRICOES } from '../dados/cardapios.js';
 import { EVIDENCIAS } from '../motor/evidencia.js';
 import { idade, num, listar, hojeISO, plural } from '../motor/base.js';
 import { aplicarTema } from '../ui/tema.js';
+
+/** Versão guardada no aparelho. Mostra se o app já abre sem internet e ajuda quando algo dá errado. */
+function Versao() {
+  const [v, setV] = useState(null);
+  useEffect(() => {
+    const sw = navigator.serviceWorker;
+    let vivo = true;
+    // Durante uma atualização há duas cópias; a primeira é a que está em uso
+    const ver = async () => {
+      const k = sw?.controller && 'caches' in globalThis ? (await caches.keys()).find((x) => x.startsWith('dupla-')) : null;
+      if (vivo) setV(k ? k.slice(6) : '');
+    };
+    ver().catch(() => vivo && setV(''));
+    sw?.addEventListener('controllerchange', ver);
+    return () => { vivo = false; sw?.removeEventListener('controllerchange', ver); };
+  }, []);
+  return v != null && html`<p class="quieto menor" style="margin-top:12px">${v ? `Versão ${v}. Pronto para abrir sem internet.` : 'O app ainda não foi guardado para abrir sem internet. Feche e abra de novo, com internet.'}</p>`;
+}
 
 export function TelaPerfil({ cadastrarPar }) {
   const eu = E.eu(), par = E.outro();
@@ -62,6 +80,7 @@ export function TelaPerfil({ cadastrarPar }) {
       <button type="button" class="linha" onClick=${() => setFicha({ t: 'apagar' })}><span class="linha-corpo"><strong>Apagar deste aparelho</strong><span class="quieto menor">${con ? 'A planilha continua com tudo.' : 'Não há outra cópia. Guarde uma antes.'}</span></span><${Icone} n="lixo" /></button>
       <button type="button" class="linha" onClick=${() => setFicha({ t: 'base' })}><span class="linha-corpo"><strong>Base científica</strong><span class="quieto menor">De onde vêm as regras de treino e comida.</span></span><${Icone} n="livro" /></button></div><//>
     <p class="quieto menor" style="margin-top:24px">O Dupla orienta treino e alimentação de adultos saudáveis. Não substitui médico, nutricionista nem profissional de educação física.</p>
+    <${Versao} />
 
     ${ficha?.t === 'passo' && html`<${EditarPasso} pid=${eu} passo=${ficha.k} aoFechar=${(ok) => { setFicha(null); if (ok === true) depoisDeEditar(ficha.k); }} />`}
     ${ficha?.t === 'conta' && html`<${FichaConta} m=${m} c=${c} p=${p} aoFechar=${() => setFicha(null)} />`}
