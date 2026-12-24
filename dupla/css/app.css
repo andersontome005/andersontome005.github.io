@@ -148,10 +148,12 @@ select.entrada { appearance: none; padding-inline-end: 40px; background-image: l
 .serie--vez .serie-n, .serie--vez .serie-v { color: var(--color-accent-ink); }
 .serie--editando { outline: 2px solid var(--color-ink); outline-offset: -2px; border-radius: var(--radius-card); }
 button.serie { cursor: pointer; }
+button.serie:disabled { cursor: default; }
 
 /* ── Treino em andamento ── */
 .vivo { display: flex; flex-direction: column; min-height: 100dvh; max-width: var(--largura); margin-inline: auto; padding: calc(var(--topo-seguro) + var(--space-xs)) var(--gutter) 0; }
 .vivo-topo { display: flex; align-items: center; justify-content: space-between; gap: var(--space-xs); margin-inline: calc(-1 * var(--space-xs)); }
+.vivo-fim { display: flex; align-items: center; }
 .vivo-topo .relogio { font-variant-numeric: tabular-nums; font-weight: 600; }
 .vivo-corpo { flex: 1; padding-bottom: var(--space-md); }
 .vivo-ex { padding-block: 0 var(--space-sm); }

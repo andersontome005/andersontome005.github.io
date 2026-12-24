@@ -1,5 +1,5 @@
 // Gerado por construir/gerar_sw.mjs. Guarda o app no aparelho para funcionar sem internet.
-const VERSAO = 'f4fd673c14';
+const VERSAO = 'ba31321c82';
 const CACHE = 'dupla-' + VERSAO;
 const ARQUIVOS = [
  "./",
@@ -27,6 +27,7 @@ const ARQUIVOS = [
  "js/motor/nutricao.js",
  "js/motor/saude.js",
  "js/motor/treino.js",
+ "js/motor/vivo.js",
  "js/sync.js",
  "js/telas/aovivo.js",
  "js/telas/cadastro.js",
@@ -35,6 +36,7 @@ const ARQUIVOS = [
  "js/telas/exercicio.js",
  "js/telas/hoje.js",
  "js/telas/instalar.js",
+ "js/telas/nuvem.js",
  "js/telas/perfil.js",
  "js/telas/refazer.js",
  "js/telas/treino.js",
@@ -45,12 +47,15 @@ const ARQUIVOS = [
  "js/ui/som.js",
  "js/ui/tema.js",
  "js/vendor/preact-htm.js",
+ "js/versao.js",
+ "js/vivo.js",
  "manifest-ios.webmanifest",
  "manifest.webmanifest"
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS.map((u) => new Request(u, { cache: 'reload' })))));
+  // Baixou tudo, assume: a próxima abertura já é a nova. Quem está com o app aberto decide em versao.js
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS.map((u) => new Request(u, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('dupla-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));

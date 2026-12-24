@@ -6,13 +6,13 @@ import * as A from '../acoes.js';
 import { temIA } from '../ia.js';
 import { Botao, Ficha, Alerta, avise, useTarefa } from '../ui/componentes.js';
 import { listar, num, plural } from '../motor/base.js';
-import { aoVivo } from './aovivo.js';
+import { aoVivo, treinoDoPar } from '../vivo.js';
 
 const TREINO = { minutos: 'o tempo por treino', cardio: 'o cardio', aparelhos: 'os aparelhos', experiencia: 'a experiência', objetivo: 'o objetivo', prioridades: 'onde caprichar', articulacoes: 'as articulações a poupar', cautela: 'a parte de saúde', obs: 'a observação sobre o treino' };
 const COMIDA = { estilo: 'o estilo', restricoes: 'as restrições', naoCome: 'o que não come', suplemento: 'a proteína em pó', juntos: 'cozinhar juntos', marmita: 'o preparo para três dias', obs: 'a observação sobre comida' };
 
 // Com treino em andamento, o bloco só pode mudar depois que ele terminar
-const treinoParado = () => (aoVivo() ? null : A.treinoDefasado());
+const treinoParado = () => (aoVivo() || treinoDoPar() ? null : A.treinoDefasado());
 export const temParaRefazer = () => !!(treinoParado() || A.cardapioDefasado());
 
 /** Do par só aparece que o perfil mudou, nunca o quê. */

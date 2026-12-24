@@ -3,27 +3,21 @@
 import { html, useState } from '../vendor/preact-htm.js';
 import * as E from '../estado.js';
 import * as A from '../acoes.js';
-import { Secao, Botao, BotaoIcone, Alerta, Icone, avise, useTarefa, ir } from '../ui/componentes.js';
+import { Secao, Botao, Alerta, Icone, avise, useTarefa, ir } from '../ui/componentes.js';
 import { TabelaDia } from './treino.js';
-import { iniciarSessao, aoVivo } from './aovivo.js';
+import { iniciarSessao, entrarNoTreino } from './aovivo.js';
+import { aoVivo, treinoDoPar, parJunto } from '../vivo.js';
+import { feitas } from '../motor/vivo.js';
+import { BotaoSync } from './nuvem.js';
 import { marcarRefeicao } from './comida.js';
 import { FichaCheckin } from './evolucao.js';
 import { duracaoDia, diasDe } from '../motor/treino.js';
 import { consumoDia } from '../motor/analise.js';
 import { totalRefeicao } from '../motor/nutricao.js';
 import { REFEICOES } from '../dados/cardapios.js';
-import { situacao, sincronizar } from '../sync.js';
 import { num, hojeISO, diaSemana, segundaDe, somaDias, dataLonga, DIAS_LONGOS, DIAS_CURTOS, plural } from '../motor/base.js';
 import { AvisoInstalar } from './instalar.js';
 import { AvisoTreino, AvisoCardapio } from './refazer.js';
-
-export function BotaoSync() {
-  if (!E.pref('conexao')) return null;
-  const s = situacao.estado;
-  const n = { ok: 'nuvem_ok', sincronizando: 'atualizar', sem_internet: 'nuvem_off', erro: 'nuvem_off' }[s] ?? 'nuvem';
-  const texto = { ok: 'Tudo sincronizado', sincronizando: 'Sincronizando', sem_internet: 'Sem internet. Tudo fica salvo aqui e sobe depois.', erro: situacao.erro }[s] ?? 'Sincronizar';
-  return html`<${BotaoIcone} n=${n} rotulo=${texto} class=${s === 'sincronizando' ? 'girando' : ''} onClick=${async () => { const ok = await sincronizar(); avise(ok ? 'Tudo sincronizado.' : situacao.erro || 'Sem internet. Tudo fica salvo aqui e sobe depois.'); }} />`;
-}
 
 function Semana() {
   const seg = segundaDe(hojeISO()), hoje = diaSemana(hojeISO());
@@ -36,11 +30,21 @@ function Semana() {
     })}</div>`;
 }
 
+const horario = (t) => new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+
+/** O par começou no celular dele: dá para acompanhar e registrar daqui também. */
+function TreinoDoPar({ v }) {
+  const n = v.itens.reduce((t, it) => t + v.pids.reduce((q, p) => q + feitas(it[p]), 0), 0);
+  return html`<${Secao} titulo="Treino em andamento"><p style="margin-bottom:12px">${E.nome(E.outro())} começou ${v.nome} às ${horario(v.inicio)}${n ? `, com ${plural(n, 'série registrada', 'séries registradas')} até agora` : ''}.</p>
+    <${Botao} tipo="cheio" inteiro class="botao--alto" onClick=${entrarNoTreino}>Entrar no treino<//>
+    <p class="quieto menor" style="margin-top:8px;text-align:center">O que um celular registra aparece no outro em alguns segundos.</p><//>`;
+}
+
 export function TelaHoje() {
   const eu = E.eu(), hoje = hojeISO();
   const [ficha, setFicha] = useState(null);
   const t = useTarefa();
-  const plano = E.planoAtual(), vivo = aoVivo();
+  const plano = E.planoAtual(), vivo = aoVivo(), doPar = vivo ? null : treinoDoPar();
   // Uma condição de saúde marcada depois da montagem tira a pessoa do treino na hora
   const treinam = plano?.pessoas.filter(A.podeTreino) ?? [];
   const naDupla = E.emDupla() && plano?.modo === 'dupla' && treinam.length > 1;
@@ -68,14 +72,15 @@ export function TelaHoje() {
 
     <${AvisoTreino} />
 
-    ${vivo ? html`<${Secao} titulo="Treino em andamento"><p style="margin-bottom:12px">${vivo.nome}, começou às ${new Date(vivo.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.</p><${Botao} tipo="cheio" inteiro class="botao--alto" onClick=${() => ir('ao-vivo')}>Voltar ao treino<//><//>`
+    ${vivo ? html`<${Secao} titulo="Treino em andamento"><p style="margin-bottom:12px">${vivo.nome}, começou às ${horario(vivo.inicio)}.${parJunto() ? ` ${E.nome(E.outro())} está neste treino pelo próprio celular.` : ''}</p><${Botao} tipo="cheio" inteiro class="botao--alto" onClick=${() => ir('ao-vivo')}>Voltar ao treino<//><//>`
+    : doPar ? html`<${TreinoDoPar} v=${doPar} />`
     : !plano && !c && !podeT && !podeC ? html`<${Secao} titulo="Com seu profissional">${s.textos.map((x) => html`<p class="quieto" style="margin-bottom:12px" key=${x}>${x}</p>`)}<//>`
     : !plano && !c ? html`<${Secao} titulo="Tudo pronto para montar"><p class="quieto" style="margin-bottom:16px">O perfil está completo. O app monta agora ${{ treino: 'o primeiro bloco de treino', 'cardápio': 'o cardápio da semana' }[oQue] ?? 'o primeiro bloco de treino e o cardápio da semana'}.${!podeT && s.textosTreino[0] ? ` ${s.textosTreino[0]}` : ''}</p><${Botao} tipo="cheio" inteiro class="botao--alto" ocupado=${t.ocupado} onClick=${montar}>Montar ${oQue}<//>${t.erro && html`<${Alerta} erro>${t.erro}<//>`}<//>`
     : falta ? html`<${Secao} titulo="Falta você no treino"><p class="quieto" style="margin-bottom:16px">${E.nome(plano.pessoas[0])} já tem um bloco montado. O app refaz o treino e o cardápio para vocês dois, com os mesmos exercícios e a carga de cada um. O histórico continua.</p><${Botao} tipo="cheio" inteiro class="botao--alto" ocupado=${t.ocupado} onClick=${montar}>Montar para os dois<//>${t.erro && html`<${Alerta} erro>${t.erro}<//>`}<//>`
     : prox && !b?.terminou ? html`<${Secao} titulo=${prox.nome} acao=${html`<span class="quieto menor">cerca de ${duracaoDia(prox, prox.de)} min</span>`}>
         <p class="quieto">${treinou ? 'Você já treinou hoje. Este é o próximo' : 'Próximo treino'}${b ? `, semana ${b.semana} de ${b.semanas}, ${b.fase.nome.toLowerCase()}` : ''}.</p>
         <div class="pilha pilha--junto" style="margin-block:12px 8px"><${Botao} tipo="cheio" inteiro class="botao--alto" onClick=${() => iniciarSessao(prox, naDupla ? treinam : [eu])}>${naDupla ? 'Começar em dupla' : 'Começar'}<//>
-        ${naDupla && estou && meuProx && html`<p class="quieto menor" style="text-align:center">Um celular registra as séries dos dois.</p><${Botao} tipo="texto" onClick=${() => iniciarSessao(meuProx, [eu])}>Registrar só o meu<//>`}</div>
+        ${naDupla && estou && meuProx && html`<p class="quieto menor" style="text-align:center">${E.pref('conexao') ? 'Registrem em um celular só ou cada um no seu.' : 'Um celular registra as séries dos dois.'}</p><${Botao} tipo="texto" onClick=${() => iniciarSessao(meuProx, [eu])}>Registrar só o meu<//>`}</div>
         <${TabelaDia} dia=${prox} pids=${treinam} /><//>`
     : html`<${Secao} titulo=${b?.terminou ? 'Bloco completo' : 'Treino'}><p class="quieto" style="margin-bottom:12px">${b?.terminou ? 'Vocês fecharam todas as semanas. O próximo bloco troca os acessórios e guarda o que ainda evolui.' : E.saude(eu).textosTreino[0] ?? 'Seu treino ainda não foi montado.'}</p><${Botao} onClick=${() => ir('treino')}>Abrir Treino<//><//>`}
 

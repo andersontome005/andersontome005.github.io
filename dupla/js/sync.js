@@ -4,10 +4,23 @@ import { pref, definirPref, pendentes, receber, confirmar, trocarLugares, voltar
 
 let emCurso = null;
 let espera = null;
+let esperaAte = 0;
 let falhas = 0;
+let ultima = 0;
+let ritmo = () => 5 * 60000;
+let aoReceber = () => {};
+/** De quanto em quanto tempo buscar novidades com o app na tela. */
+export const definirRitmo = (f) => { ritmo = f; };
+/** Chamado depois de cada conversa com o servidor que deu certo. */
+export const definirAoReceber = (f) => { aoReceber = f; };
 export const situacao = { estado: 'local', quando: 0, erro: '' };
 
-const mudarSituacao = (estado, erro = '') => { situacao.estado = estado; situacao.erro = erro; if (estado === 'ok') situacao.quando = Date.now(); avisar(); };
+const mudarSituacao = (estado, erro = '') => {
+  const igual = situacao.estado === estado && situacao.erro === erro;
+  situacao.estado = estado; situacao.erro = erro;
+  if (estado === 'ok') situacao.quando = Date.now();
+  if (!igual) avisar();
+};
 
 /** Lê o código de conexão de um link, de "id.codigo" ou da URL do Apps Script com o código ao lado. */
 export function lerCodigo(texto) {
@@ -60,17 +73,19 @@ export function desconectar() {
   mudarSituacao('local');
 }
 
-export function sincronizar() {
+/** quieto: busca de rotina, sem girar o ícone da nuvem. */
+export function sincronizar(quieto = false) {
   if (!conexao()) { situacao.estado = 'local'; return Promise.resolve(false); }
   if (emCurso) return emCurso;
   if (!navigator.onLine) { mudarSituacao('sem_internet'); return Promise.resolve(false); }
   emCurso = (async () => {
-    mudarSituacao('sincronizando');
+    if (!quieto) mudarSituacao('sincronizando');
     try {
       let resto = true;
       while (resto) {
         const lote = pendentes().slice(0, 80).map(({ pend, ...d }) => d);
-        const r = await chamar('sync', { desde: pref('desde', 0), docs: lote });
+        // Com sinal fraco, um pedido pequeno que travou é refeito logo. Repetir não duplica nada
+        const r = await chamar('sync', { desde: pref('desde', 0), docs: lote }, { limite: pref('desde', 0) && lote.length <= 5 ? 25000 : 60000 });
         const buscarTudo = receber(r.docs ?? []);
         confirmar(lote);
         definirPref('desde', buscarTudo ? 0 : r.agora);
@@ -79,25 +94,38 @@ export function sincronizar() {
       }
       falhas = 0;
       mudarSituacao('ok');
+      queueMicrotask(aoReceber);
       return true;
     } catch (e) {
       falhas++;
       mudarSituacao(e.tipo === 'rede' ? 'sem_internet' : 'erro', e.message);
       return false;
-    } finally { emCurso = null; }
+    } finally { emCurso = null; ultima = Date.now(); }
   })();
   return emCurso;
 }
 
-/** Junta mudanças próximas em um envio só. */
+/** Junta mudanças próximas em um envio só. Quem pede mais cedo manda. */
 export function agendar(ms = 4000) {
   if (!conexao()) return;
+  const quando = Date.now() + ms;
+  if (espera && esperaAte <= quando) return;
   clearTimeout(espera);
-  espera = setTimeout(async () => { if (!(await sincronizar()) && falhas < 6) agendar(Math.min(300000, 8000 * 2 ** falhas)); }, ms);
+  esperaAte = quando;
+  espera = setTimeout(async () => {
+    espera = null;
+    const foi = await sincronizar();
+    // O que mudou durante a conversa vai na próxima
+    if (foi && pendentes().length) agendar(200);
+    else if (!foi && falhas < 6) agendar(Math.min(300000, 8000 * 2 ** falhas));
+  }, ms);
 }
 export function iniciarSync() {
   addEventListener('online', () => agendar(500));
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') agendar(300); else if (pendentes().length) sincronizar(); });
-  setInterval(() => { if (document.visibilityState === 'visible') agendar(0); }, 5 * 60000);
+  setInterval(() => {
+    if (document.visibilityState !== 'visible' || !conexao() || !navigator.onLine || emCurso || espera) return;
+    if (Date.now() - ultima >= ritmo() * 2 ** Math.min(falhas, 5)) sincronizar(true);
+  }, 1000);
   agendar(200);
 }
