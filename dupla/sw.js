@@ -1,5 +1,5 @@
 // Gerado por construir/gerar_sw.mjs. Guarda o app no aparelho para funcionar sem internet.
-const VERSAO = '18d3da745e';
+const VERSAO = '2da068f336';
 const CACHE = 'dupla-' + VERSAO;
 const ARQUIVOS = [
  "./",
