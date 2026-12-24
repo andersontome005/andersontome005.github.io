@@ -7,6 +7,7 @@ import { temIA } from '../ia.js';
 import { Topo, Secao, Botao, Campo, Opcoes, Interruptor, Ficha, Confirmar, Alerta, Icone, avise, useTarefa, paraNumero, ir } from '../ui/componentes.js';
 import { EditarPasso } from './cadastro.js';
 import { FichaConectar, EscolherCopia } from './instalar.js';
+import { FichaRefazer, temParaRefazer } from './refazer.js';
 import { chamar, desconectar, situacao, sincronizar } from '../sync.js';
 import { OBJETIVOS, EXPERIENCIAS } from '../motor/treino.js';
 import { ATIVIDADES } from '../motor/nutricao.js';
@@ -82,7 +83,8 @@ export function TelaPerfil({ cadastrarPar }) {
     <p class="quieto menor" style="margin-top:24px">O Dupla orienta treino e alimentação de adultos saudáveis. Não substitui médico, nutricionista nem profissional de educação física.</p>
     <${Versao} />
 
-    ${ficha?.t === 'passo' && html`<${EditarPasso} pid=${eu} passo=${ficha.k} aoFechar=${(ok) => { setFicha(null); if (ok === true) depoisDeEditar(ficha.k); }} />`}
+    ${ficha?.t === 'passo' && html`<${EditarPasso} pid=${eu} passo=${ficha.k} aoFechar=${(ok) => { if (ok === true && temParaRefazer()) { setFicha({ t: 'refazer' }); return; } setFicha(null); if (ok === true) avisarPerfilSalvo(); }} />`}
+    ${ficha?.t === 'refazer' && html`<${FichaRefazer} aoFechar=${() => setFicha(null)} />`}
     ${ficha?.t === 'conta' && html`<${FichaConta} m=${m} c=${c} p=${p} aoFechar=${() => setFicha(null)} />`}
     ${ficha?.t === 'conectar' && html`<${FichaConectar} aoFechar=${() => setFicha(null)} />`}
     ${ficha?.t === 'base' && html`<${FichaBase} aoFechar=${() => setFicha(null)} />`}
@@ -91,12 +93,10 @@ export function TelaPerfil({ cadastrarPar }) {
   </main>`;
 }
 
-function depoisDeEditar(k) {
-  if (['voce', 'objetivo', 'comida', 'saude'].includes(k) && E.cardapioAtual()) {
-    avise('Perfil salvo. Quer refazer o cardápio?', () => A.montarCardapio({}).then((x) => avise(x || 'Cardápio refeito.')), 'Refazer');
-  } else if (['objetivo', 'rotina', 'saude'].includes(k) && E.planoAtual()) {
-    avise('Perfil salvo. Quer refazer o treino?', () => A.montarBloco({}).then((x) => avise(x || 'Bloco refeito.')), 'Refazer');
-  } else avise('Perfil salvo.');
+/** Só a meta mudou: treino e pratos servem, falta acertar as porções. A aba Comida guarda o mesmo aviso. */
+function avisarPerfilSalvo() {
+  if (!A.metaMudou() || E.metas(E.eu()).semNumeros) { avise('Perfil salvo.'); return; }
+  avise(`Perfil salvo. Sua meta agora é ${num(E.metas(E.eu()).kcal)} kcal.`, () => { A.reajustarPorcoes(); setTimeout(() => avise('Porções refeitas.'), 0); }, 'Refazer as porções');
 }
 
 function Convidar() {

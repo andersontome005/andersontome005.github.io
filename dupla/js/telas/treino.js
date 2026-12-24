@@ -11,6 +11,7 @@ import { nomeEx } from '../dados/exercicios.js';
 import { seriesValidas, tonelagem, balancoDoBloco } from '../motor/analise.js';
 import { num, hojeISO, dataCurta, plural } from '../motor/base.js';
 import { iniciarSessao } from './aovivo.js';
+import { AvisoTreino } from './refazer.js';
 
 export function TabelaDia({ dia, pids, aoTocar }) {
   const cols = pids.filter((p) => dia.de.includes(p));
@@ -48,15 +49,21 @@ export function TelaTreino() {
   const t = useTarefa();
   const montar = async (o) => { const aviso = await t.rodar(() => A.montarBloco(o)); if (aviso !== undefined) { setFicha(null); if (aviso) avise(aviso); } };
 
-  if (!plano) {
+  const treinam = plano?.pessoas.filter(A.podeTreino) ?? [];
+  if (!treinam.length) {
     const ok = A.podeTreino(eu);
     return html`<main class="tela"><${Topo} titulo="Treino" />
       ${ok ? html`<${Vazio} titulo="Nenhum bloco ainda" acao=${html`<${Botao} tipo="cheio" ocupado=${t.ocupado} onClick=${() => montar({})}>Montar o bloco<//>`}>O app usa o perfil de vocês para escolher divisão, exercícios, séries e descanso.<//>`
         : html`<${Vazio} titulo=${E.saude(eu).treino === 'nao' ? 'Sem plano por aqui' : 'Falta a liberação'} acao=${html`<${Botao} onClick=${() => ir('perfil')}>Abrir meu perfil<//>`}>${E.saude(eu).textosTreino[0] ?? 'Complete seu perfil para montar o treino.'}<//>`}
       ${t.erro && html`<${Alerta} erro>${t.erro}<//>`}</main>`;
   }
-  const a = A.resumoBloco(eu) ?? A.resumoBloco(plano.pessoas[0]);
-  const prox = A.proximoTreino(plano.modo === 'dupla' ? plano.pessoas : [plano.pessoas.includes(eu) ? eu : plano.pessoas[0]]);
+  const quem = treinam.includes(eu) ? eu : treinam[0];
+  const a = A.resumoBloco(quem);
+  const prox = A.proximoTreino(plano.modo === 'dupla' ? treinam : [quem]);
+  const dias = plano.dias.filter((d) => d.de.some((p) => treinam.includes(p)));
+  const tempo = (p) => E.perfil(p).treino?.minutos ?? 60;
+  const curto = treinam.reduce((x, y) => (tempo(y) < tempo(x) ? y : x));
+  const temposDiferentes = plano.modo === 'dupla' && treinam.some((p) => tempo(p) !== tempo(curto)) && !A.treinoDefasado();
   const falta = A.pessoasDoTreino().filter((p) => !plano.pessoas.includes(p));
 
   return html`<main class="tela">
@@ -64,16 +71,19 @@ export function TelaTreino() {
     <div class="pilha">
       <${Fases} a=${a} />
       ${plano.nota && html`<p class="quieto menor">${plano.nota}</p>`}
+      ${temposDiferentes && html`<p class="quieto menor">Nos treinos em dupla vale o menor tempo: ${tempo(curto)} min, ${curto === eu ? 'do seu perfil' : `do perfil de ${E.nome(curto)}`}.</p>`}
+      ${!A.podeTreino(eu) && E.saude(eu).textosTreino[0] && html`<${Alerta}>${E.saude(eu).textosTreino[0]}<//>`}
+      <${AvisoTreino} />
       ${falta.length > 0 && html`<${Alerta} icone="dois">${E.nome(falta[0])} já tem perfil, mas não está neste bloco. <button type="button" class="botao botao--texto" onClick=${() => montar({})}>Refazer para os dois</button><//>`}
       ${a.terminou && html`<${Botao} tipo="cheio" inteiro ocupado=${t.ocupado} onClick=${() => montar({ novo: true })}>Gerar o próximo bloco<//>`}
       ${t.erro && !ficha && html`<${Alerta} erro>${t.erro}<//>`}
     </div>
     ${a.terminou && html`<${Balanco} plano=${plano} />`}
     <${Secao} titulo="Os treinos">
-      <div class="lista">${plano.dias.map((d) => html`<details key=${d.id} open=${prox?.id === d.id}>
-        <summary class="linha"><span class="linha-corpo"><strong>${d.nome}</strong><span class="quieto menor">${[d.de.length < plano.pessoas.length ? `Só ${E.nome(d.de[0])}` : null, `cerca de ${duracaoDia(d, d.de)} min`, prox?.id === d.id ? 'é o próximo' : null].filter(Boolean).join(', ')}</span></span><span class="seta"><${Icone} n="baixo" /></span></summary>
-        <${TabelaDia} dia=${d} pids=${plano.pessoas} aoTocar=${(it, pids) => setFicha({ t: 'item', dia: d, it, pids })} />
-        <div class="lado" style="padding:12px 0 20px"><${Botao} icone="tocar" onClick=${() => iniciarSessao(d, d.de.length > 1 && E.emDupla() ? d.de : [d.de.includes(eu) ? eu : d.de[0]])}>Começar este<//><${Botao} tipo="texto" onClick=${() => setFicha({ t: 'somar', dia: d })}>Incluir exercício<//></div>
+      <div class="lista">${dias.map((d) => html`<details key=${d.id} open=${prox?.id === d.id}>
+        <summary class="linha"><span class="linha-corpo"><strong>${d.nome}</strong><span class="quieto menor">${[d.de.filter((p) => treinam.includes(p)).length < treinam.length ? `Só ${E.nome(d.de.find((p) => treinam.includes(p)))}` : null, `cerca de ${duracaoDia(d, d.de)} min`, prox?.id === d.id ? 'é o próximo' : null].filter(Boolean).join(', ')}</span></span><span class="seta"><${Icone} n="baixo" /></span></summary>
+        <${TabelaDia} dia=${d} pids=${treinam} aoTocar=${(it, pids) => setFicha({ t: 'item', dia: d, it, pids })} />
+        <div class="lado" style="padding:12px 0 20px"><${Botao} icone="tocar" onClick=${() => { const de = d.de.filter((p) => treinam.includes(p)); iniciarSessao(d, de.length > 1 && E.emDupla() ? de : [de.includes(eu) ? eu : de[0]]); }}>Começar este<//><${Botao} tipo="texto" onClick=${() => setFicha({ t: 'somar', dia: d })}>Incluir exercício<//></div>
       </details>`)}</div>
     <//>
     <${Historico} />

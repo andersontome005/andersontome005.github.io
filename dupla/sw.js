@@ -1,5 +1,5 @@
 // Gerado por construir/gerar_sw.mjs. Guarda o app no aparelho para funcionar sem internet.
-const VERSAO = '2da068f336';
+const VERSAO = '582344921a';
 const CACHE = 'dupla-' + VERSAO;
 const ARQUIVOS = [
  "./",
@@ -36,6 +36,7 @@ const ARQUIVOS = [
  "js/telas/hoje.js",
  "js/telas/instalar.js",
  "js/telas/perfil.js",
+ "js/telas/refazer.js",
  "js/telas/treino.js",
  "js/tema.js",
  "js/ui/componentes.js",

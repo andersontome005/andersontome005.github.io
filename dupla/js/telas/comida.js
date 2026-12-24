@@ -10,6 +10,7 @@ import { REFEICOES, MOD } from '../dados/cardapios.js';
 import { totalRefeicao, totalDia, equivalentes, medida, gramas, trocarAlimento, outraRefeicao, modelosDe, listaCompras, macros } from '../motor/nutricao.js';
 import { consumoDia } from '../motor/analise.js';
 import { num, hojeISO, diaSemana, segundaDe, somaDias, DIAS_CURTOS, DIAS_LONGOS, diasEntre, limitar } from '../motor/base.js';
+import { AvisoCardapio } from './refazer.js';
 
 const ordem = (dia) => Object.entries(dia.refeicoes).sort((a, b) => REFEICOES[a[0]].ordem - REFEICOES[b[0]].ordem);
 export const quantia = (x, semNumeros) => {
@@ -52,7 +53,7 @@ export function TelaComida({ aba = 'cardapio' }) {
   const outros = c.pessoas.filter((p) => p !== eu && E.temPerfil(p));
   const pids = dois && outros.length ? [eu, ...outros] : [eu];
   const idadeC = diasEntre(c.criado ?? hoje, hoje);
-  const mudouMeta = !sn && c.metas?.[eu] && Math.abs(c.metas[eu] - metas.kcal) > 60;
+  const mudouMeta = !sn && A.metaMudou() && !A.cardapioDefasado();
 
   return html`<main class="tela">
     <${Topo} titulo="Comida"><${BotaoIcone} n="ajustar" rotulo="Mudar o cardápio" onClick=${() => setFicha({ t: 'mudar' })} /><//>
@@ -60,6 +61,7 @@ export function TelaComida({ aba = 'cardapio' }) {
     ${aba === 'compras' ? html`<${Compras} c=${c} />` : html`
       <div class="dias" role="group" aria-label="Dia da semana" style="margin-top:16px">${DIAS_CURTOS.map((n, i) => html`<button type="button" key=${n} aria-pressed=${i === dia ? 'true' : 'false'} data-hoje=${i === diaSemana(hoje) ? '' : null} onClick=${() => setDia(i)}>${n}</button>`)}</div>
       ${idadeC >= 14 && html`<div style="margin-top:16px"><${Alerta} icone="calendario">Este cardápio já rodou ${Math.floor(idadeC / 7)} semanas. <button type="button" class="botao botao--texto" disabled=${t.ocupado} onClick=${() => montar({})}>Montar outra semana</button><//></div>`}
+      <${AvisoCardapio} />
       ${mudouMeta && html`<div style="margin-top:16px"><${Alerta} icone="peso">Sua meta mudou de ${num(c.metas[eu])} para ${num(metas.kcal)} kcal. <button type="button" class="botao botao--texto" onClick=${() => { A.reajustarPorcoes(); avise('Porções refeitas.'); }}>Refazer as porções</button><//></div>`}
       ${!sn && html`<div class="metas" style="margin-top:20px">
         <p class="menor quieto">${passou ? (data === hoje ? 'Comido hoje, contra a meta do dia' : `Comido em ${DIAS_LONGOS[dia].toLowerCase()}, contra a meta`) : 'Planejado para o dia, contra a meta'}</p>

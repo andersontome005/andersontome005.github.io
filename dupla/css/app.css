@@ -261,6 +261,11 @@ h3 + .ajuste { margin-top: var(--space-xs); }
 .alerta { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-sm); padding: var(--space-sm) var(--space-md); border: var(--rule-hair) solid var(--color-campo); border-radius: var(--radius-card); }
 .alerta .botao--texto { margin: 0 0 calc(-1 * var(--space-xs)) calc(-1 * var(--space-xs)); }
 .alerta--erro { border-color: var(--color-error); }
+.aviso-perfil { margin-block: var(--space-md); }
+.pilha > .aviso-perfil { margin-block: 0; }
+.aviso-perfil .alerta > div { display: contents; }
+.aviso-perfil .lado, .aviso-perfil .erro { grid-column: 1 / -1; }
+.aviso-perfil .botao--texto { margin: 0; }
 .alerta--erro > svg { color: var(--color-error); }
 .vazio { padding-block: var(--space-lg); display: grid; gap: var(--space-sm); justify-items: start; }
 .osso { background: var(--color-paper-2); border-radius: var(--radius-card); min-height: 1.2em; }

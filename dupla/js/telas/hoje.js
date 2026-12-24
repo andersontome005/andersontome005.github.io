@@ -15,6 +15,7 @@ import { REFEICOES } from '../dados/cardapios.js';
 import { situacao, sincronizar } from '../sync.js';
 import { num, hojeISO, diaSemana, segundaDe, somaDias, dataLonga, DIAS_LONGOS, DIAS_CURTOS, plural } from '../motor/base.js';
 import { AvisoInstalar } from './instalar.js';
+import { AvisoTreino, AvisoCardapio } from './refazer.js';
 
 export function BotaoSync() {
   if (!E.pref('conexao')) return null;
@@ -40,9 +41,11 @@ export function TelaHoje() {
   const [ficha, setFicha] = useState(null);
   const t = useTarefa();
   const plano = E.planoAtual(), vivo = aoVivo();
-  const naDupla = E.emDupla() && plano?.modo === 'dupla' && plano.pessoas.length > 1;
-  const estou = plano?.pessoas.includes(eu);
-  const prox = plano && (naDupla || estou) ? A.proximoTreino(naDupla ? plano.pessoas : [eu]) : null;
+  // Uma condição de saúde marcada depois da montagem tira a pessoa do treino na hora
+  const treinam = plano?.pessoas.filter(A.podeTreino) ?? [];
+  const naDupla = E.emDupla() && plano?.modo === 'dupla' && treinam.length > 1;
+  const estou = treinam.includes(eu);
+  const prox = naDupla || estou ? A.proximoTreino(naDupla ? treinam : [eu]) : null;
   const meuProx = estou ? A.proximoTreino([eu]) : null;
   const b = estou ? A.resumoBloco(eu) : null;
   const treinou = E.sessoes(eu).some((s) => s.fim && hojeISO(new Date(s.inicio)) === hoje);
@@ -63,20 +66,23 @@ export function TelaHoje() {
     <${AvisoInstalar} />
     ${E.pref('erroDisco') && html`<${Alerta} erro>Este navegador não está guardando os dados. Saia da aba anônima ou libere espaço no aparelho.<//>`}
 
+    <${AvisoTreino} />
+
     ${vivo ? html`<${Secao} titulo="Treino em andamento"><p style="margin-bottom:12px">${vivo.nome}, começou às ${new Date(vivo.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.</p><${Botao} tipo="cheio" inteiro class="botao--alto" onClick=${() => ir('ao-vivo')}>Voltar ao treino<//><//>`
     : !plano && !c && !podeT && !podeC ? html`<${Secao} titulo="Com seu profissional">${s.textos.map((x) => html`<p class="quieto" style="margin-bottom:12px" key=${x}>${x}</p>`)}<//>`
     : !plano && !c ? html`<${Secao} titulo="Tudo pronto para montar"><p class="quieto" style="margin-bottom:16px">O perfil está completo. O app monta agora ${{ treino: 'o primeiro bloco de treino', 'cardápio': 'o cardápio da semana' }[oQue] ?? 'o primeiro bloco de treino e o cardápio da semana'}.${!podeT && s.textosTreino[0] ? ` ${s.textosTreino[0]}` : ''}</p><${Botao} tipo="cheio" inteiro class="botao--alto" ocupado=${t.ocupado} onClick=${montar}>Montar ${oQue}<//>${t.erro && html`<${Alerta} erro>${t.erro}<//>`}<//>`
     : falta ? html`<${Secao} titulo="Falta você no treino"><p class="quieto" style="margin-bottom:16px">${E.nome(plano.pessoas[0])} já tem um bloco montado. O app refaz o treino e o cardápio para vocês dois, com os mesmos exercícios e a carga de cada um. O histórico continua.</p><${Botao} tipo="cheio" inteiro class="botao--alto" ocupado=${t.ocupado} onClick=${montar}>Montar para os dois<//>${t.erro && html`<${Alerta} erro>${t.erro}<//>`}<//>`
     : prox && !b?.terminou ? html`<${Secao} titulo=${prox.nome} acao=${html`<span class="quieto menor">cerca de ${duracaoDia(prox, prox.de)} min</span>`}>
         <p class="quieto">${treinou ? 'Você já treinou hoje. Este é o próximo' : 'Próximo treino'}${b ? `, semana ${b.semana} de ${b.semanas}, ${b.fase.nome.toLowerCase()}` : ''}.</p>
-        <div class="pilha pilha--junto" style="margin-block:12px 8px"><${Botao} tipo="cheio" inteiro class="botao--alto" onClick=${() => iniciarSessao(prox, naDupla ? plano.pessoas : [eu])}>${naDupla ? 'Começar em dupla' : 'Começar'}<//>
+        <div class="pilha pilha--junto" style="margin-block:12px 8px"><${Botao} tipo="cheio" inteiro class="botao--alto" onClick=${() => iniciarSessao(prox, naDupla ? treinam : [eu])}>${naDupla ? 'Começar em dupla' : 'Começar'}<//>
         ${naDupla && estou && meuProx && html`<p class="quieto menor" style="text-align:center">Um celular registra as séries dos dois.</p><${Botao} tipo="texto" onClick=${() => iniciarSessao(meuProx, [eu])}>Registrar só o meu<//>`}</div>
-        <${TabelaDia} dia=${prox} pids=${plano.pessoas} /><//>`
+        <${TabelaDia} dia=${prox} pids=${treinam} /><//>`
     : html`<${Secao} titulo=${b?.terminou ? 'Bloco completo' : 'Treino'}><p class="quieto" style="margin-bottom:12px">${b?.terminou ? 'Vocês fecharam todas as semanas. O próximo bloco troca os acessórios e guarda o que ainda evolui.' : E.saude(eu).textosTreino[0] ?? 'Seu treino ainda não foi montado.'}</p><${Botao} onClick=${() => ir('treino')}>Abrir Treino<//><//>`}
 
     ${A.pessoasDoTreino().length > 0 && html`<${Secao} titulo="A semana"><${Semana} /><//>`}
 
     ${dia && html`<${Secao} titulo="Comida" acao=${!sn && html`<span class="num quieto">${num(comido.kcal)} de ${num(metas.kcal)} kcal</span>`}>
+      <${AvisoCardapio} />
       <div class="lista">${Object.entries(dia.refeicoes).sort((a, z) => REFEICOES[a[0]].ordem - REFEICOES[z[0]].ordem).filter(([, ref]) => ref.itens.some((i) => i[eu])).map(([r, ref]) => { const feito = !!diario.refeicoes[r]?.feito; return html`<button type="button" class="linha" role="checkbox" key=${r} aria-checked=${feito ? 'true' : 'false'} onClick=${() => marcarRefeicao(eu, hoje, r, ref, !feito)}>
         <span class="caixa">${feito && html`<${Icone} n="ok" t=${16} />`}</span><span class="linha-corpo"><span class="riscar">${ref.nome}</span><span class="quieto menor">${REFEICOES[r].nome}</span></span>${!sn && html`<span class="linha-fim quieto menor">${num(totalRefeicao(ref, eu).kcal)} kcal</span>`}</button>`; })}</div>
       <${Botao} tipo="texto" onClick=${() => ir('comida')}>Ver porções e trocas<//><//>`}
