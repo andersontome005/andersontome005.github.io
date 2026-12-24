@@ -64,20 +64,34 @@ function App() {
   return html`<${Tela} aba=${rota.r === 'comida' ? rota.sub : undefined} cadastrarPar=${() => setCadastro(E.outro())} /><${Nav} rota=${rota.r} />`;
 }
 
+/** App recém-aberto com versão nova já baixada: ela entra antes de as telas aparecerem. */
+async function entrarNaVersaoNova() {
+  const sw = navigator.serviceWorker;
+  if (!sw?.controller) return;
+  const r = await sw.getRegistration().catch(() => null);
+  if (!r?.waiting) return;
+  await new Promise((segue) => {
+    sw.addEventListener('controllerchange', () => location.reload(), { once: true });
+    r.waiting.postMessage('ativar');
+    setTimeout(segue, 3000); // se a troca não acontecer, abre na versão atual
+  });
+}
 async function registrarSW() {
   if (!('serviceWorker' in navigator) || location.protocol === 'file:') return;
   const tinha = !!navigator.serviceWorker.controller;
   const r = await navigator.serviceWorker.register('sw.js').catch(() => null);
   if (!r) return;
-  const oferecer = (w) => { if (tinha && w) avise('Versão nova do app pronta.', () => w.postMessage('ativar'), 'Atualizar'); };
-  if (r.waiting) oferecer(r.waiting);
-  r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') oferecer(w); }); });
+  // Com o app em uso, a troca espera a pessoa. No meio do treino, nem pergunta.
+  const oferecer = () => { if (tinha && r.waiting && !aoVivo()) avise('Versão nova do app pronta.', () => r.waiting?.postMessage('ativar'), 'Atualizar'); };
+  oferecer();
+  r.addEventListener('updatefound', () => { const w = r.installing; w?.addEventListener('statechange', () => { if (w.state === 'installed') oferecer(); }); });
   let recarregou = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (tinha && !recarregou) { recarregou = true; location.reload(); } });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') r.update().catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { oferecer(); r.update().catch(() => {}); } });
 }
 
 (async () => {
+  await entrarNaVersaoNova();
   await E.carregar();
   aplicarTema();
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', aplicarTema);

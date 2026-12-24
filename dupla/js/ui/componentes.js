@@ -119,11 +119,13 @@ export function Meta({ rotulo, valor, alvo, unidade = '' }) {
 }
 
 // ───────── Aviso com desfazer ─────────
-let mostrar = () => {};
+// Aviso pedido antes de as telas existirem espera aqui, em vez de se perder
+let guardado = null;
+let mostrar = (a) => { guardado = a; };
 export const avise = (texto, desfazer, acao = 'Desfazer') => mostrar({ texto, desfazer, acao, n: Math.random() });
 export function Avisos() {
   const [a, set] = useState(null);
-  useEffect(() => { mostrar = set; }, []);
+  useEffect(() => { mostrar = set; if (guardado) { set(guardado); guardado = null; } }, []);
   useEffect(() => { if (!a) return undefined; const t = setTimeout(() => set(null), a.desfazer ? 8000 : 4000); return () => clearTimeout(t); }, [a]);
   if (!a) return null;
   return html`<div class="aviso" role="status" key=${a.n}><span>${a.texto}</span>${a.desfazer && html`<button type="button" onClick=${() => { a.desfazer(); set(null); }}>${a.acao}</button>`}</div>`;

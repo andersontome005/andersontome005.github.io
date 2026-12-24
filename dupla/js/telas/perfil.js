@@ -20,19 +20,22 @@ import { aplicarTema } from '../ui/tema.js';
 /** Versão guardada no aparelho. Mostra se o app já abre sem internet e ajuda quando algo dá errado. */
 function Versao() {
   const [v, setV] = useState(null);
+  const [nova, setNova] = useState(null);
   useEffect(() => {
     const sw = navigator.serviceWorker;
     let vivo = true;
     // Durante uma atualização há duas cópias; a primeira é a que está em uso
     const ver = async () => {
       const k = sw?.controller && 'caches' in globalThis ? (await caches.keys()).find((x) => x.startsWith('dupla-')) : null;
-      if (vivo) setV(k ? k.slice(6) : '');
+      const r = await sw?.getRegistration();
+      if (vivo) { setV(k ? k.slice(6) : ''); setNova(k && r?.waiting ? r.waiting : null); }
     };
     ver().catch(() => vivo && setV(''));
     sw?.addEventListener('controllerchange', ver);
     return () => { vivo = false; sw?.removeEventListener('controllerchange', ver); };
   }, []);
-  return v != null && html`<p class="quieto menor" style="margin-top:12px">${v ? `Versão ${v}. Pronto para abrir sem internet.` : 'O app ainda não foi guardado para abrir sem internet. Feche e abra de novo, com internet.'}</p>`;
+  return v != null && html`<p class="quieto menor" style="margin-top:12px">${v ? `Versão ${v}. ${nova ? 'Há uma versão nova pronta.' : 'Pronto para abrir sem internet.'}` : 'O app ainda não foi guardado para abrir sem internet. Feche e abra de novo, com internet.'}</p>
+    ${nova && html`<${Botao} tipo="texto" class="encosta" onClick=${() => nova.postMessage('ativar')}>Atualizar o app<//>`}`;
 }
 
 export function TelaPerfil({ cadastrarPar }) {
